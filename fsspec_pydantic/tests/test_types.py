@@ -9,11 +9,11 @@ from fsspec_pydantic import DirectoryPath, FilePath, FileSystem, Path
 
 class TestFSSpecTypes:
     def test_fs(self):
-        fs = FileSystem("local:///tmp")  # ty: ignore[call-non-callable]  # Annotated aliases forward calls to their underlying class.
+        fs = FileSystem("local:///tmp")  # ty: ignore[not-callable]  # Annotated aliases forward calls to their underlying class.
         assert isinstance(fs, AbstractFileSystem)
 
     def test_file(self):
-        file = FilePath("local:///tmp")  # ty: ignore[call-non-callable]  # Annotated aliases forward calls to their underlying class.
+        file = FilePath("local:///tmp")  # ty: ignore[not-callable]  # Annotated aliases forward calls to their underlying class.
         print(type(file))
         assert isinstance(file, Path)
         assert isinstance(file.fs, AbstractFileSystem)
@@ -21,7 +21,7 @@ class TestFSSpecTypes:
         assert str(file) == "file:///tmp"
 
     def test_dir(self):
-        dir = DirectoryPath("local:///tmp")  # ty: ignore[call-non-callable]  # Annotated aliases forward calls to their underlying class.
+        dir = DirectoryPath("local:///tmp")  # ty: ignore[not-callable]  # Annotated aliases forward calls to their underlying class.
         assert isinstance(dir, Path)
         assert isinstance(dir.fs, AbstractFileSystem)
         assert isinstance(dir.path, BasePath)
