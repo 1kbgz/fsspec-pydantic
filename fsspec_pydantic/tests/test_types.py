@@ -1,10 +1,13 @@
 from pathlib import Path as BasePath
+from typing import Annotated
 
 import pytest
 from fsspec import AbstractFileSystem
+from fsspec.implementations.local import LocalFileSystem
 from pydantic import TypeAdapter, ValidationError
 
 from fsspec_pydantic import DirectoryPath, FilePath, FileSystem, Path
+from fsspec_pydantic.types import FSSpecPathType
 
 
 class TestFSSpecTypes:
@@ -46,6 +49,23 @@ class TestFSSpecTypes:
             dir_adapter.validate_python(str(file))
         assert file_adapter.json_schema()["format"] == "file-path"
         assert dir_adapter.json_schema()["format"] == "directory-path"
+
+    def test_path_validation_without_existence_check(self, tmp_path, monkeypatch):
+        def no_backend_call(self, path, **kwargs):
+            raise AssertionError("validation queried the backend")
+
+        monkeypatch.setattr(LocalFileSystem, "isfile", no_backend_call)
+        monkeypatch.setattr(LocalFileSystem, "isdir", no_backend_call)
+        file_adapter = TypeAdapter(Annotated[Path, FSSpecPathType(path_type="fsspec-file", exists=False)])
+        dir_adapter = TypeAdapter(Annotated[Path, FSSpecPathType(path_type="fsspec-dir", exists=False)])
+        file = file_adapter.validate_python(str(tmp_path / "out" / "report.bin"))
+        directory = dir_adapter.validate_python(str(tmp_path / "out"))
+        assert file.isfile()
+        assert directory.isdir()
+        assert not (tmp_path / "out").exists()
+        assert file_adapter.dump_python(file) == f"file://{tmp_path}/out/report.bin"
+        assert file_adapter.json_schema()["format"] == "path"
+        assert dir_adapter.json_schema()["format"] == "path"
 
     def test_filesystem_serialization(self):
         adapter = TypeAdapter(FileSystem)

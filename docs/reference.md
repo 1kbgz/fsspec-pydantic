@@ -30,7 +30,7 @@ requiring it to exist.
 `resolve()` applies local pathlib resolution, including local working-directory
 rules; it is not a backend-specific remote canonicalization operation.
 
-## `FSSpecPathType(path_type)`
+## `FSSpecPathType(path_type, exists=True)`
 
 Pydantic 2 annotation metadata for `Path`.
 
@@ -41,6 +41,12 @@ Pydantic 2 annotation metadata for `Path`.
 
 Validated values serialize as URL strings. Existing `Path` inputs are checked by
 stored `type`, without a fresh backend existence check.
+
+With `exists=False`, string input is not checked against the backend: the value
+gets the declared `path_type` whether or not anything exists at that URL, and the
+JSON Schema format is `path`. Use it for outputs that a model will write, such as
+`Annotated[Path, FSSpecPathType(path_type="fsspec-dir", exists=False)]`. An
+existing `Path` input is returned unchanged, whatever its stored `type`.
 
 ## `FilePath` and `DirectoryPath`
 
