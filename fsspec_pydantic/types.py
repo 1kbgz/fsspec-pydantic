@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path as BasePath
 from typing import Annotated, Any, Literal, TypeAlias
 
@@ -100,11 +101,15 @@ class Path:
 @dataclass
 class FSSpecPathType:
     path_type: PathType
+    exists: bool = True
 
     def __get_pydantic_core_schema__(self, source: type[Any], handler: GetCoreSchemaHandler) -> CoreSchema:
         assert source is Path
+        validate = (
+            self._validate_dir if self.path_type == "fsspec-dir" else self._validate_file if self.path_type == "fsspec-file" else self._validate_any
+        )
         return no_info_after_validator_function(
-            self._validate_dir if self.path_type == "fsspec-dir" else self._validate_file if self.path_type == "fsspec-file" else self._validate_any,
+            partial(validate, _raise=self.exists),
             any_schema(),
             serialization=plain_serializer_function_ser_schema(
                 self._serialize,
@@ -116,7 +121,7 @@ class FSSpecPathType:
     def __get_pydantic_json_schema__(self, core_schema: CoreSchema, handler: GetJsonSchemaHandler) -> JsonSchemaValue:
         field_schema = handler(core_schema)
         format_conversion = {"fsspec-file": "file-path", "fsspec-dir": "directory-path"}
-        field_schema.update(format=format_conversion[self.path_type], type="string")
+        field_schema.update(format=format_conversion[self.path_type] if self.exists else "path", type="string")
         return field_schema
 
     @staticmethod
@@ -126,7 +131,7 @@ class FSSpecPathType:
                 raise ValueError("Not a dir")
             return value
         fs, _, paths = get_fs_token_paths(value)
-        if not fs.isdir(paths[0]) and _raise:
+        if _raise and not fs.isdir(paths[0]):
             raise ValueError("Not a dir")
         return Path(fs, BasePath(paths[0]), "fsspec-dir")
 
@@ -137,7 +142,7 @@ class FSSpecPathType:
                 raise ValueError("Not a file")
             return value
         fs, _, paths = get_fs_token_paths(value)
-        if not fs.isfile(paths[0]) and _raise:
+        if _raise and not fs.isfile(paths[0]):
             raise ValueError("Not a file")
         return Path(fs, BasePath(paths[0]), "fsspec-file")
 
